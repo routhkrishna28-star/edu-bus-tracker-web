@@ -1,122 +1,65 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import React, { useEffect, useMemo, useState } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, CircleMarker, Polyline, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import { Activity, BusFront, CalendarDays, ChevronDown, Clock3, LayoutDashboard, MapPin, Menu, Phone, Route, Search, Settings, ShieldCheck, Users, X, Navigation, Radio, GraduationCap, LogOut, Plus, Pencil, Trash2, Bell, CircleHelp, Sun, Moon } from 'lucide-react';
 
-function App() {
-  const [count, setCount] = useState(0)
+const busIcon = new L.DivIcon({className:'bus-marker-wrap', html:'<div class="bus-marker">🚌</div>', iconSize:[38,38], iconAnchor:[19,19]});
+const userIcon = new L.DivIcon({className:'user-marker-wrap', html:'<div class="user-marker"><span></span></div>', iconSize:[22,22], iconAnchor:[11,11]});
+const initialBuses = [
+ {id:1, number:'BUS-01', route:'Chawkbazar → East Delta University', driver:'Uzzal', phone:'+8801712345678', status:'On Route', lat:22.347978, lng:91.773318, nextStop:'Muradpur', occupancy:'Moderate'},
+ {id:2, number:'BUS-02', route:'GEC Circle → East Delta University', driver:'Saiful', phone:'+8801812345678', status:'On Route', lat:22.3597, lng:91.808, nextStop:'2 No. Gate', occupancy:'Low'},
+ {id:3, number:'BUS-03', route:'Agrabad → East Delta University', driver:'Elias', phone:'+8801912345678', status:'Scheduled', lat:22.325, lng:91.812, nextStop:'Agrabad', occupancy:'—'},
+ {id:4, number:'BUS-04', route:'Oxygen → East Delta University', driver:'Amir', phone:'+8801612345678', status:'On Route', lat:22.382, lng:91.832, nextStop:'Oxygen', occupancy:'High'}
+];
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+const menu = [
+ ['Overview',LayoutDashboard],['Live Tracking',MapPin],['Bus List',BusFront],['Routes',Route],['Schedules',CalendarDays],['Exam Schedule',GraduationCap],['Drivers',Users],['Admin Panel',ShieldCheck]
+];
+function Stat({icon:Icon,label,value,sub}) { return <div className="stat"><div className="stat-icon"><Icon size={19}/></div><div><small>{label}</small><strong>{value}</strong><span>{sub}</span></div></div>; }
+function MapView({buses, selected, onSelect}) {
+ const center=[22.347978,91.773318];
+ return <MapContainer center={center} zoom={13} scrollWheelZoom className="map">
+  <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>
+  {buses.filter(b=>b.status!=='Scheduled').map(b=><Marker key={b.id} position={[b.lat,b.lng]} icon={busIcon} eventHandlers={{click:()=>onSelect(b.id)}}><Popup><b>{b.number}</b><br/>{b.route}<br/>Driver: {b.driver}</Popup></Marker>)}
+  <Marker position={[22.3569,91.7832]} icon={userIcon}><Popup>Your approximate demo location</Popup></Marker>
+ </MapContainer>;
 }
-
-export default App
+function App(){
+ const [page,setPage]=useState('Overview'), [buses,setBuses]=useState(initialBuses), [selected,setSelected]=useState(1);
+ const [mode,setMode]=useState('Demo Mode'), [query,setQuery]=useState(''), [showForm,setShowForm]=useState(false), [editing,setEditing]=useState(null), [mobileMenu,setMobileMenu]=useState(false), [notice,setNotice]=useState('');
+ const [form,setForm]=useState({number:'',route:'',driver:'',phone:'',status:'On Route'});
+ const chosen=buses.find(b=>b.id===selected)||buses[0];
+ useEffect(()=>{ if(mode!=='Demo Mode')return; const t=setInterval(()=>setBuses(old=>old.map(b=>b.status==='On Route'?{...b,lat:b.lat+0.00012,lng:b.lng+0.00009}:b)),5000); return ()=>clearInterval(t);},[mode]);
+ const filtered=buses.filter(b=>(b.number+' '+b.route+' '+b.driver).toLowerCase().includes(query.toLowerCase()));
+ const notify=(s)=>{setNotice(s);setTimeout(()=>setNotice(''),2600)};
+ const openAdd=()=>{setEditing(null);setForm({number:'',route:'',driver:'',phone:'',status:'On Route'});setShowForm(true)};
+ const openEdit=b=>{setEditing(b.id);setForm({number:b.number,route:b.route,driver:b.driver,phone:b.phone,status:b.status});setShowForm(true)};
+ const saveBus=e=>{e.preventDefault(); if(editing){setBuses(bs=>bs.map(b=>b.id===editing?{...b,...form}:b));notify('Bus information updated');}else{setBuses(bs=>[...bs,{...form,id:Date.now(),lat:22.35,lng:91.79,nextStop:'Not set',occupancy:'—'}]);notify('New bus added');}setShowForm(false)};
+ const deleteBus=id=>{if(confirm('Delete this bus from the demo?')){setBuses(bs=>bs.filter(b=>b.id!==id));notify('Bus deleted');}};
+ const nav=p=>{setPage(p);setMobileMenu(false)};
+ return <div className="app-shell">
+  <aside className={`sidebar ${mobileMenu?'open':''}`}><div className="brand"><div className="brand-mark"><BusFront size={23}/></div><div><b>EDU Bus Tracker</b><small>SMART CAMPUS TRANSIT</small></div><button className="close-menu" onClick={()=>setMobileMenu(false)}><X/></button></div>
+   <div className="workspace-label">WORKSPACE</div><nav>{menu.map(([name,Icon])=><button key={name} className={page===name?'active':''} onClick={()=>nav(name)}><Icon size={18}/><span>{name}</span>{name==='Live Tracking'&&<i className="live-dot"/>}</button>)}</nav>
+   <div className="sidebar-bottom"><div className="help-card"><CircleHelp size={18}/><b>Need help?</b><p>Explore the demo to see how campus transit works.</p></div><div className="profile"><div className="avatar">AD</div><div><b>Demo Admin</b><small>Administrator</small></div><button title="Sign out" onClick={()=>notify('Demo session remains active')}><LogOut size={17}/></button></div></div>
+  </aside>
+  {mobileMenu&&<div className="scrim" onClick={()=>setMobileMenu(false)}/>}
+  <main className="main"><header className="topbar"><button className="hamburger" onClick={()=>setMobileMenu(true)}><Menu/></button><div className="crumb">Workspace <span>/</span> <b>{page}</b></div><div className="top-actions"><div className="mode-switch"><span className={mode==='Demo Mode'?'selected':''} onClick={()=>setMode('Demo Mode')}>Demo Mode</span><span className={mode==='Live Mode'?'selected':''} onClick={()=>{setMode('Live Mode');notify('Live Mode is not connected yet. Configure Firebase to enable it.');}}>Live Mode</span></div><button className="icon-btn" onClick={()=>notify('No new notifications')}><Bell size={18}/></button><div className="top-avatar">AD</div></div></header>
+  <div className="content"><div className="page-heading"><div><div className="eyebrow">TUESDAY, DECEMBER 23, 2026</div><h1>{page==='Overview'?'Good morning, Admin':page}</h1><p>{page==='Overview'?'Here’s what is happening with your campus transportation today.':`Manage and monitor your university transportation — ${page.toLowerCase()}.`}</p></div><div className="heading-actions"><span className="demo-pill"><span/> SIMULATED DATA</span><button className="primary-btn" onClick={()=>page==='Admin Panel'?openAdd():nav('Live Tracking')}><Plus size={17}/>{page==='Admin Panel'?'Add Bus':'Track Buses'}</button></div></div>
+  {page==='Overview'||page==='Live Tracking'?<>
+   <div className="stats-grid"><Stat icon={BusFront} label="TOTAL BUSES" value={String(buses.length).padStart(2,'0')} sub="Registered in system"/><Stat icon={Activity} label="ACTIVE BUSES" value={String(buses.filter(b=>b.status==='On Route').length).padStart(2,'0')} sub="Currently on route"/><Stat icon={MapPin} label="TRACKING STATUS" value="Demo" sub="Simulated GPS movement"/><Stat icon={Clock3} label="AVG. ARRIVAL" value="12 min" sub="Illustrative estimate"/></div>
+   <div className="section-row"><div><h2>Live bus tracking</h2><p>Monitor bus locations and route activity on the map.</p></div><div className="map-legend"><span><i className="legend-bus"/> Bus location</span><span><i className="legend-user"/> Your location</span></div></div>
+   <div className="tracking-grid"><div className="map-card"><div className="map-toolbar"><div><b>Chattogram, Bangladesh</b><small><Radio size={12}/> Map updates every 5 seconds in demo mode</small></div><button className="soft-btn" onClick={()=>notify('Map centered on demo area')}><Navigation size={15}/> Recenter</button></div><MapView buses={buses} selected={selected} onSelect={setSelected}/><div className="map-foot"><span><i className="pulse"/> DEMO GPS ACTIVE</span><span>OpenStreetMap</span></div></div>
+    <div className="bus-panel"><div className="panel-title"><div><b>Active buses</b><small>{buses.filter(b=>b.status==='On Route').length} buses currently moving</small></div><button className="text-btn" onClick={()=>nav('Bus List')}>View all</button></div>{buses.map(b=><button key={b.id} className={`bus-item ${selected===b.id?'chosen':''}`} onClick={()=>setSelected(b.id)}><div className="bus-mini"><BusFront size={18}/></div><div className="bus-info"><b>{b.number}</b><small>{b.route}</small><span className={b.status==='On Route'?'status-on':'status-off'}>{b.status}</span></div><ChevronDown size={16} className="bus-chevron"/></button>)}
+    <div className="selected-card"><div className="selected-top"><b>{chosen?.number||'No bus selected'}</b><span className="status-on">{chosen?.status||'—'}</span></div><p>{chosen?.route}</p><div className="selected-meta"><span><Users size={14}/> {chosen?.driver}</span><span><MapPin size={14}/> {chosen?.nextStop}</span></div><div className="selected-actions"><button onClick={()=>notify('Demo distance: 2.4 km')}>Distance</button><button onClick={()=>notify('Illustrative ETA: 12 minutes')}>ETA</button><button onClick={()=>notify('Driver phone: '+chosen?.phone)}><Phone size={14}/> Call</button></div></div></div></div>
+   <div className="bottom-grid"><div className="white-card"><div className="panel-title"><div><b>Today’s schedule</b><small>Upcoming campus departures</small></div><button className="text-btn" onClick={()=>nav('Schedules')}>View schedule</button></div>{[['07:30 AM','Chawkbazar','BUS-01'],['08:00 AM','GEC Circle','BUS-02'],['08:30 AM','Agrabad','BUS-03']].map(x=><div className="schedule-row" key={x[0]}><b>{x[0]}</b><span>{x[1]}</span><small>{x[2]}</small></div>)}</div><div className="white-card"><div className="panel-title"><div><b>System activity</b><small>Latest demo events</small></div><Activity size={18}/></div><div className="activity-row"><i className="activity-dot green"/> <span>Demo GPS simulation is running</span><small>Now</small></div><div className="activity-row"><i className="activity-dot blue"/> <span>{buses.length} buses loaded in demo data</span><small>Today</small></div><div className="activity-row"><i className="activity-dot orange"/> <span>Live Firebase connection pending</span><small>Setup</small></div></div></div>
+  </>:null}
+  {page==='Bus List'||page==='Admin Panel'||page==='Drivers'?<div className="white-card table-card"><div className="table-tools"><div className="searchbox"><Search size={17}/><input placeholder="Search buses, routes or drivers..." value={query} onChange={e=>setQuery(e.target.value)}/></div>{page==='Admin Panel'&&<button className="primary-btn" onClick={openAdd}><Plus size={16}/> Add bus</button>}</div><div className="table-wrap"><table><thead><tr><th>BUS</th><th>ROUTE</th><th>DRIVER</th><th>CONTACT</th><th>STATUS</th>{page==='Admin Panel'&&<th>ACTIONS</th>}</tr></thead><tbody>{filtered.map(b=><tr key={b.id}><td><b>{b.number}</b></td><td>{b.route}</td><td>{b.driver}</td><td>{b.phone}</td><td><span className={b.status==='On Route'?'status-on':'status-off'}>{b.status}</span></td>{page==='Admin Panel'&&<td><div className="row-actions"><button onClick={()=>openEdit(b)}><Pencil size={15}/></button><button onClick={()=>deleteBus(b.id)}><Trash2 size={15}/></button></div></td>}</tr>)}</tbody></table>{filtered.length===0&&<div className="empty">No matching records.</div>}</div></div>:null}
+  {page==='Routes'?<div className="route-grid">{buses.map(b=><div className="white-card route-card" key={b.id}><div className="route-icon"><Route/></div><span className="status-on">{b.number}</span><h3>{b.route}</h3><p>Driver: {b.driver}</p><div className="route-line"><span/> <i/> <span/></div><small>Origin → East Delta University</small></div>)}</div>:null}
+  {page==='Schedules'?<div className="white-card"><div className="panel-title"><div><b>Regular bus schedule</b><small>Sample weekly departures — demo data</small></div><CalendarDays/></div><div className="table-wrap"><table><thead><tr><th>DAY</th><th>TIME</th><th>DIRECTION</th><th>START POINT</th><th>BUS</th></tr></thead><tbody>{['Sunday','Monday','Tuesday','Wednesday','Thursday'].flatMap((d,i)=>[['07:30 AM','To University','Chawkbazar','BUS-01'],['08:00 AM','To University','GEC Circle','BUS-02']].map((r,j)=><tr key={d+j}><td>{d}</td><td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td></tr>))}</tbody></table></div></div>:null}
+  {page==='Exam Schedule'?<div className="schedule-cards">{[['Mid Term Examination','January 12–18, 2027','All departments'],['Final Examination','April 20–30, 2027','All departments'],['Registration Period','January 04–10, 2027','Spring semester']].map((x,i)=><div className="white-card exam-card" key={x[0]}><div className="exam-icon"><CalendarDays/></div><span>ACADEMIC CALENDAR</span><h3>{x[0]}</h3><b>{x[1]}</b><p>{x[2]}</p></div>)}</div>:null}
+  </div><footer>EDU Bus Tracker <span>•</span> Web Demo <span className="footer-right">Demo environment · Not connected to live GPS</span></footer></main>
+  {showForm&&<div className="modal-backdrop"><form className="modal" onSubmit={saveBus}><div className="modal-head"><h3>{editing?'Edit bus':'Add a bus'}</h3><button type="button" onClick={()=>setShowForm(false)}><X/></button></div>{[['number','Bus number'],['route','Route'],['driver','Driver name'],['phone','Driver phone']].map(([k,l])=><label key={k}>{l}<input required value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}<label>Status<select value={form.status} onChange={e=>setForm({...form,status:e.target.value})}><option>On Route</option><option>Scheduled</option></select></label><div className="modal-actions"><button type="button" className="soft-btn" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary-btn">Save bus</button></div></form></div>}
+  {notice&&<div className="toast">{notice}</div>}
+ </div>
+}
+export default App;
